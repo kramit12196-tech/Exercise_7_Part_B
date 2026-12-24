@@ -8,11 +8,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
 )
+from database import Database
 
 
 class ContactsApp(QWidget):
-    def __init__(self):
+    def __init__(self, db):
         super().__init__()
+        self.db = db
+        self.original_phone = None
         self.initUI()
 
     def initUI(self):
@@ -24,6 +27,7 @@ class ContactsApp(QWidget):
         search_label = QLabel("Search phone:")
         self.search_phone_input = QLineEdit()
         self.load_button = QPushButton("Load")
+        self.load_button.clicked.connect(self.load_contact)
         search_layout.addWidget(search_label)
         search_layout.addWidget(self.search_phone_input)
         search_layout.addWidget(self.load_button)
@@ -59,6 +63,7 @@ class ContactsApp(QWidget):
 
         buttons_layout = QHBoxLayout()
         self.add_button = QPushButton("Add contact")
+        self.add_button.clicked.connect(self.add_contact)
         self.update_button = QPushButton("Update contact")
         self.clear_button = QPushButton("Clear")
         buttons_layout.addWidget(self.add_button)
@@ -71,9 +76,62 @@ class ContactsApp(QWidget):
 
         self.setLayout(main_layout)
 
+    def load_contact(self):
+        phone = self.search_phone_input.text().strip()
+        contact = self.db.get_contact(phone)
+        if contact is not None:
+            _, first_name, last_name, contact_phone, age = contact
+            self.first_name_input.setText(first_name or "")
+            self.last_name_input.setText(last_name or "")
+            self.phone_input.setText(contact_phone or "")
+            if age is None:
+                self.age_input.clear()
+            else:
+                self.age_input.setText(str(age))
+            self.original_phone = contact_phone
+            self.status_label.setText("Contact loaded.")
+        else:
+            self.first_name_input.clear()
+            self.last_name_input.clear()
+            self.phone_input.clear()
+            self.age_input.clear()
+            self.original_phone = None
+            self.status_label.setText("Contact not found.")
+
+    def add_contact(self):
+        first_name = self.first_name_input.text().strip()
+        last_name = self.last_name_input.text().strip()
+        phone = self.phone_input.text().strip()
+        age_text = self.age_input.text().strip()
+
+        if not first_name or not last_name or not phone:
+            self.status_label.setText("First name, last name, and phone are required.")
+            return
+
+        if age_text == "":
+            age = None
+        else:
+            try:
+                age = int(age_text)
+            except ValueError:
+                self.status_label.setText("Age must be a non-negative integer.")
+                return
+            if age < 0:
+                self.status_label.setText("Age must be a non-negative integer.")
+                return
+
+        if self.db.add_contact(first_name, last_name, phone, age):
+            self.original_phone = phone
+            self.status_label.setText("Contact added successfully.")
+        else:
+            self.status_label.setText("Phone number already exists.")
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = ContactsApp()
+    db = Database()
+    window = ContactsApp(db)
     window.show()
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    db.close()
+    sys.exit(exit_code)
