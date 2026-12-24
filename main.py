@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
 from database import Database
 from About import AboutWindow
 
-
 class ContactsApp(QWidget):
     def __init__(self, db):
         super().__init__()
@@ -215,6 +214,10 @@ class ContactsApp(QWidget):
 
     def open_about(self):
         self.about_window.show()
+
+    def closeEvent(self, event):
+        self.about_window.close()
+        event.accept()
 
 
 if __name__ == "__main__":
