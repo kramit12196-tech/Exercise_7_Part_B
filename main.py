@@ -65,7 +65,9 @@ class ContactsApp(QWidget):
         self.add_button = QPushButton("Add contact")
         self.add_button.clicked.connect(self.add_contact)
         self.update_button = QPushButton("Update contact")
+        self.update_button.clicked.connect(self.update_contact)
         self.clear_button = QPushButton("Clear")
+        self.clear_button.clicked.connect(self.clear_fields)
         buttons_layout.addWidget(self.add_button)
         buttons_layout.addWidget(self.update_button)
         buttons_layout.addWidget(self.clear_button)
@@ -78,6 +80,15 @@ class ContactsApp(QWidget):
 
     def load_contact(self):
         phone = self.search_phone_input.text().strip()
+        if not phone:
+            self.first_name_input.clear()
+            self.last_name_input.clear()
+            self.phone_input.clear()
+            self.age_input.clear()
+            self.original_phone = None
+            self.status_label.setText("Please enter a phone number to search.")
+            return
+
         contact = self.db.get_contact(phone)
         if contact is not None:
             _, first_name, last_name, contact_phone, age = contact
@@ -121,10 +132,52 @@ class ContactsApp(QWidget):
                 return
 
         if self.db.add_contact(first_name, last_name, phone, age):
-            self.original_phone = phone
+            self.original_phone = None
             self.status_label.setText("Contact added successfully.")
         else:
             self.status_label.setText("Phone number already exists.")
+
+    def update_contact(self):
+        if self.original_phone is None:
+            self.status_label.setText("Please load a contact first.")
+            return
+
+        first_name = self.first_name_input.text().strip()
+        last_name = self.last_name_input.text().strip()
+        phone = self.phone_input.text().strip()
+        age_text = self.age_input.text().strip()
+
+        if not first_name or not last_name or not phone:
+            self.status_label.setText("First name, last name, and phone are required.")
+            return
+
+        if age_text == "":
+            age = None
+        else:
+            try:
+                age = int(age_text)
+            except ValueError:
+                self.status_label.setText("Age must be a non-negative integer.")
+                return
+            if age < 0:
+                self.status_label.setText("Age must be a non-negative integer.")
+                return
+
+        if self.db.update_contact(self.original_phone, first_name, last_name, phone, age):
+            self.original_phone = phone
+            self.search_phone_input.setText(phone)
+            self.status_label.setText("Contact updated successfully.")
+        else:
+            self.status_label.setText("Could not update contact. Phone number may already exist.")
+
+    def clear_fields(self):
+        self.search_phone_input.clear()
+        self.first_name_input.clear()
+        self.last_name_input.clear()
+        self.phone_input.clear()
+        self.age_input.clear()
+        self.original_phone = None
+        self.status_label.clear()
 
 
 if __name__ == "__main__":
